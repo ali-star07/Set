@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Summit Directory</title>
+<style>
+:root{--bg:#0b1424;--card:#15233b;--t:#f1ead8;--m:#9fabc2;--l:#2a3a58;--b:#e5b955;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Segoe UI,sans-serif}
+header{position:sticky;top:0;z-index:2;background:rgba(11,20,36,.85);backdrop-filter:blur(20px);border-bottom:1px solid var(--l);padding:12px 20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+h1{font-size:18px;margin:0 8px 0 0}input,select,textarea,button,.btn{font:inherit;border:1px solid var(--l);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--t)}
+button,.btn{cursor:pointer;color:var(--b)}#q{flex:1;min-width:180px;background:#15233b}
+#areas{display:flex;gap:6px;flex-wrap:wrap;width:100%}#areas button{border-radius:20px;color:var(--t)}#areas button.on{background:var(--b);color:#0b1424;border-color:var(--b)}
+main{display:grid;grid-template-columns:230px 1fr;gap:20px;padding:20px}aside label{display:block;margin:0 0 14px;color:var(--m);font-size:12px}aside select{width:100%;margin-top:4px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin:12px 0}
+.card{background:var(--card);border-radius:18px;padding:18px;text-align:center;cursor:pointer;box-shadow:0 1px 4px #0000000d;border:0;color:var(--t)}.card:hover{box-shadow:0 8px 24px #0000001a}
+.av{width:76px;height:76px;border-radius:50%;margin:0 auto 10px;display:grid;place-items:center;background:linear-gradient(145deg,#c9d6ea,#8e9bb3);color:#fff;font-size:26px;font-weight:600;background-size:cover;background-position:center}
+.m{color:var(--m);font-size:12px;margin-top:4px;overflow-wrap:anywhere}
+dialog{background:var(--bg);border:1px solid var(--b);border-radius:24px;padding:0;width:min(940px,95vw);max-height:92vh;color:var(--t)}dialog::backdrop{background:#0006;backdrop-filter:blur(6px)}
+.prof{display:grid;grid-template-columns:340px 1fr}.left{padding:24px;text-align:center;border-right:1px solid var(--l)}.left .av{width:100%;height:auto;aspect-ratio:1;border-radius:20px;font-size:80px}
+.right{padding:24px}.right h3{border-top:1px solid var(--l);padding-top:14px;font-size:15px}.g{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center}textarea{width:100%;min-height:70px}a{color:var(--b);overflow-wrap:anywhere}
+@media(max-width:720px){main,.prof{grid-template-columns:1fr}.left{border:0}}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}#stats div{background:var(--card);border-radius:16px;padding:16px}#stats b{display:block;font-size:24px;color:var(--b)}
+</style>
+<header><h1>Summit Directory</h1><input id="q" placeholder="Search name, company, role, skill"><label class="btn">Import guest list<input id="base" type="file" accept=".csv" hidden></label><button id="clr">Clear data</button><label class="btn">Import details CSV<input id="imp" type="file" accept=".csv" hidden></label><button id="exp">Export CSV</button><div id="areas"></div></header>
+<main><aside id="side"></aside><section><div id="stats"></div><div id="count" class="m"></div><div id="grid"></div><button id="more">Show more</button></section></main>
+<dialog id="dlg"></dialog>
+<script>
+let P=[];try{P=JSON.parse(localStorage.getItem("guests")||"[]")}catch(e){}
+const F={area:"Area",type:"Profile type",field:"Work field",level:"Study level",company:"Company / College",role:"Job title / Course",experience:"Experience",skills:"Skills",budget:"Budget (self-declared)",payment:"Payment preference",history:"Work and education history",projects:"Projects"};
+const O={type:["Working Professional","Student"],field:["Tech","Healthcare","Finance","Education","Marketing","Other"],budget:["Under ₹50K","₹50K - ₹1L","₹1L - ₹1.5L","Above ₹1.5L"],payment:["Full payment","EMI"],level:["School","University","Bachelor's","Master's"]};
+let E={};try{E=JSON.parse(localStorage.getItem("dir")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("dir",JSON.stringify(E))}catch(e){alert("Browser storage full. Export CSV to keep your changes.")}};
+const $=s=>document.querySelector(s),h=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),v=(p,k)=>(E[p.id]||{})[k]||"";
+const av=p=>{const s=v(p,"photo");return s.startsWith("data:image/")?`<div class="av" style="background-image:url('${h(s)}')"></div>`:`<div class="av">${h(p.name.split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase())}</div>`};
+let area="",sel={type:"",field:"",level:"",budget:"",payment:"",li:""},n=60;
+function filters(){const a=[...new Set(["Mumbai","Bangalore","Delhi",...P.map(p=>v(p,"area")).filter(Boolean)])];
+$("#areas").innerHTML=["",...a].map(x=>`<button data-a="${h(x)}" class="${x==area?"on":""}">${h(x||"All areas")}</button>`).join("");}
+$("#areas").onclick=e=>{if(e.target.dataset.a===undefined)return;area=e.target.dataset.a;n=60;filters();draw()};
+$("#side").innerHTML=Object.keys(sel).map(k=>`<label>${k=="li"?"LinkedIn":F[k]}<select data-k="${k}"><option value="">All</option>${(O[k]||["Available","Missing"]).map(o=>`<option>${o}</option>`).join("")}</select></label>`).join("");
+$("#side").onchange=e=>{sel[e.target.dataset.k]=e.target.value;n=60;draw()};
+function stats(){const c=f=>P.filter(f).length;$("#stats").innerHTML=[["Total people",P.length],["Shared a budget",c(p=>v(p,"budget"))],["Budget above ₹1.5L",c(p=>v(p,"budget")=="Above ₹1.5L")],["Prefer EMI",c(p=>v(p,"payment")=="EMI")]].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join("")}
+function draw(){stats();const q=$("#q").value.toLowerCase();const r=P.filter(p=>(!area||v(p,"area")==area)&&["type","field","level","budget","payment"].every(k=>!sel[k]||v(p,k)==sel[k])&&(!sel.li||(sel.li=="Available")==!!p.li)&&(!q||[p.name,v(p,"company"),v(p,"role"),v(p,"skills")].join(" ").toLowerCase().includes(q)));
+$("#count").textContent=`Showing ${Math.min(n,r.length)} of ${r.length} people`;
+$("#grid").innerHTML=r.slice(0,n).map(p=>`<button class="card" data-id="${h(p.id)}">${av(p)}<b>${h(p.name)}</b><div class="m">${h([v(p,"role"),v(p,"company")].filter(Boolean).join(" at ")||"Details not added")}</div><div class="m">${p.li?"LinkedIn available":""}</div></button>`).join("");$("#more").hidden=r.length<=n}
+$("#q").oninput=()=>{n=60;draw()};$("#more").onclick=()=>{n+=60;draw()};
+$("#grid").onclick=e=>{const c=e.target.closest(".card");if(c)show(P.find(p=>p.id==c.dataset.id))};
+function show(p){const d=$("#dlg");d.innerHTML=`<div class="prof"><div class="left">${av(p)}<h2>${h(p.name)}</h2>${p.li?`<a href="${h(p.li)}" target="_blank" rel="noopener noreferrer">${h(p.li.replace("https://www.",""))}</a>`:'<span class="m">LinkedIn not provided</span>'}<p><label class="btn">Add photo<input id="ph" type="file" accept="image/*" hidden></label></p></div><form class="right" method="dialog"><h2>Bio data</h2><div class="g">${["role","company","area","type","field","level","experience","budget","payment"].map(k=>`<span class="m">${F[k]}</span>${O[k]?`<select name="${k}"><option value="">Not provided</option>${O[k].map(o=>`<option ${v(p,k)==o?"selected":""}>${o}</option>`).join("")}</select>`:`<input name="${k}" value="${h(v(p,k))}" placeholder="Not provided">`}`).join("")}</div>${["history","skills","projects"].map(k=>`<h3>${F[k]}</h3><textarea name="${k}" placeholder="Not provided">${h(v(p,k))}</textarea>`).join("")}<p><button value="save">Save</button> <button type="button" onclick="dlg.close()">Close</button></p></form></div>`;
+d.querySelector("form").onsubmit=e=>{E[p.id]={...E[p.id],...Object.fromEntries(new FormData(e.target))};save();filters();draw()};
+d.querySelector("#ph").onchange=e=>{const i=new Image;i.onload=()=>{const c=document.createElement("canvas"),s=Math.min(i.width,i.height);c.width=c.height=300;c.getContext("2d").drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,300,300);E[p.id]={...E[p.id],photo:c.toDataURL("image/jpeg",.8)};save();d.querySelector(".left .av").outerHTML=av(p);draw()};i.src=URL.createObjectURL(e.target.files[0])};
+if(!d.open)d.showModal()}
+function parse(t){const R=[[""]];let q=false;for(let i=0;i<t.length;i++){const c=t[i],r=R[R.length-1];if(q){if(c=='"'){if(t[i+1]=='"'){r[r.length-1]+='"';i++}else q=false}else r[r.length-1]+=c}else if(c=='"')q=true;else if(c==",")r.push("");else if(c=="\n")R.push([""]);else if(c!="\r")r[r.length-1]+=c}return R}
+function link(s){const m=String(s||"").match(/(?:linkedin\.com\/|^\/?)in\/([^\/?#\s]+)/i);return m?"https://www.linkedin.com/in/"+m[1]:""}
+$("#base").onchange=async e=>{const[H,...R]=parse((await e.target.files[0].text()).replace(/^\uFEFF/,""));const ix=H.map(x=>x.trim().toLowerCase()),col=n=>ix.indexOf(n),I=col("guest_id"),N=col("name"),A=col("approval_status"),L=ix.findIndex(x=>x.includes("linkedin profile")||x=="linkedin");if(I<0||N<0)return alert("guest_id and name columns required");const seen=new Set;P=[];R.forEach(r=>{if(!r[I]||(A>=0&&r[A]!="approved"))return;const p={id:r[I],name:(r[N]||"").trim(),li:link((r[L]||"").trim())},k=p.li?(p.name+"|"+p.li).toLowerCase():p.id;if(!seen.has(k)){seen.add(k);P.push(p)}});P.sort((a,b)=>a.name.localeCompare(b.name));try{localStorage.setItem("guests",JSON.stringify(P))}catch(x){alert("Could not save in browser")}n=60;filters();draw();e.target.value=""};
+$("#clr").onclick=()=>{if(!confirm("Remove all data from this browser?"))return;try{localStorage.removeItem("guests");localStorage.removeItem("dir")}catch(x){}P=[];E={};filters();draw()};
+$("#imp").onchange=async e=>{const[H,...R]=parse((await e.target.files[0].text()).replace(/^\uFEFF/,""));const ix=H.map(x=>x.trim().toLowerCase()),id=ix.indexOf("guest_id");if(id<0)return alert("guest_id column required");let m=0;const ids=new Set(P.map(p=>p.id));R.forEach(r=>{if(!ids.has(r[id]))return;m++;const o={...E[r[id]]};Object.keys(F).forEach(k=>{const j=ix.indexOf(k);if(j>=0&&r[j])o[k]=r[j].trim()});E[r[id]]=o});save();filters();draw();alert(m+" profiles updated");e.target.value=""};
+$("#exp").onclick=()=>{const K=Object.keys(F),c=s=>{s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};const t=[["guest_id","name","linkedin",...K],...P.map(p=>[p.id,p.name,p.li,...K.map(k=>v(p,k))])].map(r=>r.map(c).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+t],{type:"text/csv"}));a.download="directory_details.csv";a.click()};
+filters();draw();
+</script></html>
